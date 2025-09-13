@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Photo Upload</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            text-align: center;
+        }
+        .upload-form {
+            border: 2px dashed #ccc;
+            padding: 30px;
+            border-radius: 10px;
+        }
+        input[type="file"] {
+            margin: 20px 0;
+        }
+        input[type="submit"] {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        input[type="submit"]:hover {
+            background-color: #45a049;
+        }
+        .error {
+            color: red;
+            margin: 10px 0;
+        }
+        .instructions {
+            margin: 20px 0;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <h1>Photo Object Detection</h1>
+    <div class="upload-form">
+        {% if error %}
+            <div class="error">{{ error }}</div>
+        {% endif %}
+        <div class="instructions">
+            <p>Select a photo to upload and detect objects in the image.</p>
+            <p>The system will identify objects and draw bounding boxes around them.</p>
+        </div>
+        <form method="POST" action="/upload" enctype="multipart/form-data">
+            <label for="photo">Select a photo to upload:</label><br><br>
+            <input type="file" name="photo" accept="image/*" required><br><br>
+            <input type="submit" value="Upload Photo">
+        </form>
+    </div>
+</body>
+</html>
