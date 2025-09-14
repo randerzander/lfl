@@ -26,18 +26,7 @@
             border: 1px solid #ddd;
             border-radius: 5px;
         }
-        .entities-list {
-            text-align: left;
-            margin: 20px auto;
-            max-width: 600px;
-        }
-        .entities-list li {
-            padding: 8px;
-            margin: 5px 0;
-            background-color: white;
-            border-radius: 5px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
+        /* Removed entities list CSS */
         .back-link {
             display: inline-block;
             margin-top: 20px;
@@ -67,10 +56,34 @@
         }
         .book-item {
             margin: 15px 0;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            overflow: hidden;
+        }
+        .book-header {
+            font-weight: bold;
+            color: #2c5aa0;
             padding: 15px;
             background-color: #f0f0f0;
-            border-radius: 5px;
-            border-left: 4px solid #4CAF50;
+            cursor: pointer;
+            position: relative;
+        }
+        .book-header::after {
+            content: "▼";
+            position: absolute;
+            right: 15px;
+            transition: transform 0.3s;
+        }
+        .book-header.collapsed::after {
+            transform: rotate(-90deg);
+        }
+        .book-content {
+            padding: 15px;
+            background-color: #fafafa;
+            display: block;
+        }
+        .book-content.collapsed {
+            display: none;
         }
         .book-header {
             font-weight: bold;
@@ -241,7 +254,7 @@
             text-align: center;
         }
         .book-image {
-            max-width: 200px;
+            max-width: 150px;
             height: auto;
             border: 1px solid #ddd;
             border-radius: 5px;
@@ -314,18 +327,7 @@
             </div>
         {% endif %}
         
-        <div class="section">
-            <h2 class="section-title">Detected Entities</h2>
-            {% if entities %}
-                <ul class="entities-list">
-                    {% for entity in entities %}
-                        <li>{{ entity }}</li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="no-results">No entities detected in the image.</p>
-            {% endif %}
-        </div>
+        <!-- Removed the list of objects classified by yolox-nas -->
         
         <div class="section">
             <h2 class="section-title">Book Objects</h2>
@@ -333,33 +335,91 @@
                 <div class="book-results">
                     {% for book in book_objects %}
                         <div class="book-item">
-                            <div class="book-header">
+                            <div class="book-header collapsed" data-book-index="{{ loop.index0 }}">
                                 <span class="book-label">{{ book.label }}</span>
                                 <span class="book-confidence">Confidence: {{ "%.2f"|format(book.confidence) }}</span>
                             </div>
-                            <div>
-                                <strong>Bounding Box:</strong> 
-                                [{{ "%.1f"|format(book.bounding_box[0]) }}, {{ "%.1f"|format(book.bounding_box[1]) }}, 
-                                {{ "%.1f"|format(book.bounding_box[2]) }}, {{ "%.1f"|format(book.bounding_box[3]) }}]
-                            </div>
-                            
-                            {% if book.book_image %}
+                            <div class="book-content collapsed">
+                                <div>
+                                    <strong>Bounding Box:</strong> 
+                                    [{{ "%.1f"|format(book.bounding_box[0]) }}, {{ "%.1f"|format(book.bounding_box[1]) }}, 
+                                    {{ "%.1f"|format(book.bounding_box[2]) }}, {{ "%.1f"|format(book.bounding_box[3]) }}]
+                                </div>
+                                
+                                {% if book.book_image %}
                                 <div class="book-image-container">
                                     <strong>Extracted Book Image:</strong><br>
-                                    <img src="data:image/jpeg;base64,{{ book.book_image }}" alt="Book Image" class="book-image">
+                                    <img src="data:image/jpeg;base64,{{ book.book_image }}" alt="Book Image" class="book-image" style="max-width: 150px; height: auto;">
                                 </div>
                             {% endif %}
-                            
-                            {% if book.vlm_caption %}
-                                <div class="vlm-section">
-                                    <div class="vlm-title">VLM Caption:</div>
-                                    <div class="vlm-caption">{{ book.vlm_caption }}</div>
-                                </div>
-                            {% endif %}
-                            
-                            {% if book.title or book.author %}
-                                <div class="metadata-section">
-                                    <div class="metadata-title">Extracted Book Information:</div>
+                                
+                                {% if book.vlm_caption %}
+                                    <div class="vlm-section">
+                                        <div class="vlm-title">VLM Caption:</div>
+                                        <div class="vlm-caption">{{ book.vlm_caption }}</div>
+                                    </div>
+                                {% endif %}
+                                
+                                {% if book.search_query %}
+                                    <div class="metadata-section">
+                                        <div class="metadata-title">Search Query Used:</div>
+                                        <div class="search-query">{{ book.search_query }}</div>
+                                    </div>
+                                {% endif %}
+                                
+                                {% if book.book_metadata and book.book_metadata|length > 0 %}
+                                    <div class="search-results">
+                                        <div class="metadata-title">Book Metadata from Search:</div>
+                                        {% for metadata in book.book_metadata[:3] %}
+                                            <div class="book-metadata">
+                                                {% if metadata.title %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Title:</span> {{ metadata.title }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.author %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Author:</span> {{ metadata.author }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.publisher %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Publisher:</span> {{ metadata.publisher }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.year %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Year:</span> {{ metadata.year }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.isbn %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">ISBN:</span> {{ metadata.isbn }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.description %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Description:</span> {{ metadata.description[:200] }}{% if metadata.description|length > 200 %}...{% endif %}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.url %}
+                                                    <div class="search-url">
+                                                        <a href="{{ metadata.url }}" target="_blank">{{ metadata.url }}</a>
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+                                        {% endfor %}
+                                        {% if book.book_metadata|length > 3 %}
+                                            <div class="metadata-field">
+                                                <span class="field-label">Note:</span> Showing 3 of {{ book.book_metadata|length }} results. Check the full results in the detailed view.
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                                
+                                {% if book.title or book.author or book.description %}
+                                <div class="metadata-section" style="background-color: #e6f7ff; border: 1px solid #1890ff;">
+                                    <div class="metadata-title">Refined Book Information:</div>
                                     {% if book.title %}
                                         <div class="metadata-field">
                                             <span class="field-label">Title:</span> {{ book.title }}
@@ -370,83 +430,101 @@
                                             <span class="field-label">Author:</span> {{ book.author }}
                                         </div>
                                     {% endif %}
+                                    {% if book.description %}
+                                        <div class="metadata-field">
+                                            <span class="field-label">Description:</span> {{ book.description }}
+                                        </div>
+                                    {% endif %}
                                 </div>
                             {% endif %}
-                            
-                            {% if book.contained_texts %}
+                                
+                                {% if book.contained_texts %}
                                 <div style="margin-top: 10px;">
-                                    <strong>Contained Text:</strong>
-                                    {% for text in book.contained_texts %}
-                                        <div class="text-item">
-                                            <div class="text-content">{{ text.text }}</div>
-                                            <div class="text-confidence">Confidence: {{ "%.2f"|format(text.confidence) }}</div>
-                                        </div>
-                                    {% endfor %}
+                                    <strong>OCR Text:</strong>
+                                    <div style="margin-left: 20px; margin-top: 5px;">
+                                        {% for text in book.contained_texts[:10] %}
+                                            <div class="text-item">
+                                                <div class="text-content">{{ text.text }}</div>
+                                                <div class="text-confidence">Confidence: {{ "%.2f"|format(text.confidence) }}</div>
+                                            </div>
+                                        {% endfor %}
+                                        {% if book.contained_texts|length > 10 %}
+                                            <div style="font-style: italic;">... and {{ book.contained_texts|length - 10 }} more text elements</div>
+                                        {% endif %}
+                                    </div>
                                 </div>
                             {% else %}
                                 <div style="margin-top: 10px; color: #666;">
                                     No text found within this object.
                                 </div>
                             {% endif %}
-                            
-                            {% if book.book_metadata %}
-                                <div class="search-results">
-                                    <div class="metadata-title">Book Metadata from Search:</div>
-                                    {% for metadata in book.book_metadata %}
-                                        {% if metadata.query_used %}
-                                            <div class="query-used">
-                                                <strong>DuckDuckGo Query Used:</strong> {{ metadata.query_used }}
+                                
+                                {% if book.book_metadata %}
+                                    <div class="search-results">
+                                        <div class="metadata-title">Book Metadata from Search:</div>
+                                        {% for metadata in book.book_metadata %}
+                                            {% if metadata.query_used %}
+                                                <div class="query-used">
+                                                    <strong>DuckDuckGo Query Used:</strong> {{ metadata.query_used }}
+                                                </div>
+                                            {% endif %}
+                                            <div class="book-metadata">
+                                                {% if metadata.title %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Title:</span> {{ metadata.title }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.author %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Author:</span> {{ metadata.author }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.publisher %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Publisher:</span> {{ metadata.publisher }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.year %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Year:</span> {{ metadata.year }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.isbn %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">ISBN:</span> {{ metadata.isbn }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.description %}
+                                                    <div class="metadata-field">
+                                                        <span class="field-label">Description:</span> {{ metadata.description }}
+                                                    </div>
+                                                {% endif %}
+                                                {% if metadata.url %}
+                                                    <div class="search-url">
+                                                        <a href="{{ metadata.url }}" target="_blank">{{ metadata.url }}</a>
+                                                    </div>
+                                                {% endif %}
                                             </div>
-                                        {% endif %}
-                                        <div class="book-metadata">
-                                            {% if metadata.title %}
-                                                <div class="metadata-field">
-                                                    <span class="field-label">Title:</span> {{ metadata.title }}
-                                                </div>
-                                            {% endif %}
-                                            {% if metadata.author %}
-                                                <div class="metadata-field">
-                                                    <span class="field-label">Author:</span> {{ metadata.author }}
-                                                </div>
-                                            {% endif %}
-                                            {% if metadata.publisher %}
-                                                <div class="metadata-field">
-                                                    <span class="field-label">Publisher:</span> {{ metadata.publisher }}
-                                                </div>
-                                            {% endif %}
-                                            {% if metadata.year %}
-                                                <div class="metadata-field">
-                                                    <span class="field-label">Year:</span> {{ metadata.year }}
-                                                </div>
-                                            {% endif %}
-                                            {% if metadata.isbn %}
-                                                <div class="metadata-field">
-                                                    <span class="field-label">ISBN:</span> {{ metadata.isbn }}
-                                                </div>
-                                            {% endif %}
-                                            {% if metadata.description %}
-                                                <div class="metadata-field">
-                                                    <span class="field-label">Description:</span> {{ metadata.description }}
-                                                </div>
-                                            {% endif %}
-                                            {% if metadata.url %}
-                                                <div class="search-url">
-                                                    <a href="{{ metadata.url }}" target="_blank">{{ metadata.url }}</a>
-                                                </div>
-                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                {% elif book.search_query %}
+                                    <div class="metadata-section">
+                                        <div class="metadata-title">Search Query Used:</div>
+                                        <div class="search-query">{{ book.search_query }}</div>
+                                    </div>
+                                    {% if not book.search_query or not book.search_query.strip() %}
+                                        <div class="metadata-section">
+                                            <div class="metadata-title">No search performed</div>
+                                            <div>No title or author detected to search for.</div>
                                         </div>
-                                    {% endfor %}
-                                </div>
-                            {% elif book.search_query %}
-                                <div class="metadata-section">
-                                    <div class="metadata-title">Search Query Used:</div>
-                                    <div class="search-query">{{ book.search_query }}</div>
-                                </div>
-                                <div class="metadata-section">
-                                    <div class="metadata-title">No search results found</div>
-                                    <div>Try adjusting the text or checking the OCR results for accuracy.</div>
-                                </div>
-                            {% endif %}
+                                    {% else %}
+                                        <div class="metadata-section">
+                                            <div class="metadata-title">No search results found</div>
+                                            <div>Try adjusting the text or checking the OCR results for accuracy.</div>
+                                        </div>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
                         </div>
                     {% endfor %}
                 </div>
@@ -457,5 +535,18 @@
         
         <a href="/" class="back-link">Upload Another Photo</a>
     </div>
+    <script>
+        // Make book items collapsible
+        document.addEventListener('DOMContentLoaded', function() {
+            const headers = document.querySelectorAll('.book-header');
+            headers.forEach(header => {
+                header.addEventListener('click', function() {
+                    const content = this.nextElementSibling;
+                    this.classList.toggle('collapsed');
+                    content.classList.toggle('collapsed');
+                });
+            });
+        });
+    </script>
 </body>
 </html>

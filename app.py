@@ -22,6 +22,7 @@ import re
 import threading
 import uuid
 from werkzeug.local import LocalProxy
+from openai import OpenAI
 
 # Set up logging
 logging.basicConfig(
@@ -38,6 +39,15 @@ app = Flask(__name__)
 
 # In-memory storage for async tasks (in production, you'd use Redis or a database)
 async_tasks = {}
+
+# Initialize OpenAI client
+try:
+    logger.info("Initializing OpenAI client...")
+    openai_client = OpenAI(base_url="http://localhost:8080/v1/", api_key="dummy-key")
+    logger.info("OpenAI client initialized successfully")
+except Exception as e:
+    logger.error(f"Error initializing OpenAI client: {e}")
+    openai_client = None
 
 # Initialize torchvision model for object detection
 try:
@@ -430,12 +440,101 @@ def crop_image_to_base64(image, bounding_box):
         logger.error(f"Error cropping image: {e}")
         return ""
 
+def extract_book_info_with_llm(ocr_texts, vlm_caption, search_results):
+    """Use OpenAI LLM to extract refined book information from OCR, caption, and search results"""
+    try:
+        logger.info("Extracting book info with LLM")
+        
+        if openai_client is None:
+            logger.warning("OpenAI client not available")
+            return None
+            
+        # Format OCR texts
+        ocr_text_str = ""
+        if ocr_texts:
+            ocr_lines = [f"- {text['text']}" for text in ocr_texts[:10]]  # Limit to top 10
+            ocr_text_str = "OCR Text:\n" + "\n".join(ocr_lines)
+        
+        # Format VLM caption
+        caption_str = f"VLM Caption: {vlm_caption}" if vlm_caption else ""
+        
+        # Format search results
+        search_str = ""
+        if search_results:
+            search_items = []
+            for i, result in enumerate(search_results[:5]):  # Limit to top 5
+                item = f"Search Result {i+1}:\n"
+                if result.get('title'):
+                    item += f"  Title: {result['title']}\n"
+                if result.get('snippet'):
+                    item += f"  Description: {result['snippet']}\n"
+                search_items.append(item)
+            search_str = "Search Results:\n" + "\n".join(search_items)
+        
+        # Create the prompt
+        prompt = f"""Based on the following information, please extract the most accurate book title, author, and description.
+
+{ocr_text_str}
+
+{caption_str}
+
+{search_str}
+
+Please respond in the following JSON format:
+{{
+  "title": "Book Title",
+  "author": "Author Name",
+  "description": "Brief description of the book"
+}}
+
+If you cannot determine any of these fields, leave them as empty strings.
+"""
+        
+        logger.info(f"Sending prompt to LLM: {prompt[:200]}...")
+        
+        # Call the LLM
+        response = openai_client.chat.completions.create(
+            model="gpt-3.5-turbo",  # This is just a placeholder, local LLM will be used
+            messages=[
+                {"role": "system", "content": "You are a helpful assistant that extracts book information from provided text."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3,
+            max_tokens=300
+        )
+        
+        # Extract the response
+        content = response.choices[0].message.content
+        logger.info(f"LLM response: {content}")
+        
+        # Try to parse the JSON response
+        import json
+        try:
+            # Find the JSON part in the response
+            start = content.find('{')
+            end = content.rfind('}') + 1
+            if start >= 0 and end > start:
+                json_str = content[start:end]
+                book_info = json.loads(json_str)
+                return book_info
+            else:
+                logger.warning("Could not find JSON in LLM response")
+                return None
+        except json.JSONDecodeError as e:
+            logger.error(f"Error parsing LLM JSON response: {e}")
+            return None
+            
+    except Exception as e:
+        logger.error(f"Error in LLM book info extraction: {e}")
+        return None
+
 def process_book_objects_async(task_id, detected_objects, ocr_results, original_image):
     """Process book objects asynchronously"""
     try:
         logger.info(f"Starting async processing for task {task_id}")
         async_tasks[task_id]['status'] = 'processing'
         async_tasks[task_id]['progress'] = 0
+        async_tasks[task_id]['completed_books'] = []  # Track completed books
         
         # Filter for objects that might be books (book, magazine, etc.)
         book_like_objects = [obj for obj in detected_objects if obj['label'].lower() in ['book', 'magazine', 'notebook', 'journal']]
@@ -455,6 +554,7 @@ def process_book_objects_async(task_id, detected_objects, ocr_results, original_
         
         # Create a search query from all OCR text
         search_query = create_search_query_from_ocr(ocr_results)
+        logger.info(f"Global search query created: '{search_query}' (length: {len(search_query)})")
         
         book_objects = []
         total_books = len(book_like_objects)
@@ -489,27 +589,49 @@ def process_book_objects_async(task_id, detected_objects, ocr_results, original_
                 search_results = search_book_info(title, author)
                 book_metadata = extract_book_metadata_from_results(search_results)
             
+            # Use LLM to extract refined book information
+            llm_book_info = extract_book_info_with_llm(contained_texts, vlm_caption, search_results)
+            
+            # Use LLM results as primary information if available
+            final_title = llm_book_info.get('title', '') if llm_book_info else title
+            final_author = llm_book_info.get('author', '') if llm_book_info else author
+            final_description = llm_book_info.get('description', '') if llm_book_info else ''
+            
             # Crop the book image
             book_image_base64 = ""
             if original_image:
                 book_image_base64 = crop_image_to_base64(original_image, obj['box'])
             
             # Create book object
+            logger.info(f"Creating book object {i} with search_query: '{search_query}' (length: {len(search_query)})")
             book_obj = {
+                'id': i,  # Add an ID for tracking
                 'bounding_box': obj['box'],
                 'label': obj['label'],
                 'confidence': obj['score'],
                 'contained_texts': contained_texts,
                 'vlm_caption': vlm_caption,
-                'title': title,
-                'author': author,
+                'title': final_title,
+                'author': final_author,
+                'description': final_description,
                 'search_query': search_query,
                 'search_results': search_results,
                 'book_metadata': book_metadata,
                 'book_image': book_image_base64
             }
+            logger.info(f"Book object {i} search_query after creation: '{book_obj['search_query']}' (length: {len(book_obj['search_query'])})")
             
             book_objects.append(book_obj)
+            
+            # Save this book result to a local file
+            logger.info(f"Saving book object {i} to file with search_query: '{book_obj['search_query']}' (length: {len(book_obj['search_query'])})")
+            book_result_file = f"/home/dev/projects/lfl/book_results/{task_id}_book_{i}.json"
+            with open(book_result_file, 'w') as f:
+                json.dump(book_obj, f)
+            logger.info(f"Book object {i} saved to file {book_result_file}")
+            
+            # Add to completed books list
+            async_tasks[task_id]['completed_books'].append(book_obj)
         
         # If no book objects were created, create a general object for any remaining text
         if not book_objects and (ocr_results or potential_titles):
@@ -539,25 +661,43 @@ def process_book_objects_async(task_id, detected_objects, ocr_results, original_
                     search_results = search_book_info(title, author)
                     book_metadata = extract_book_metadata_from_results(search_results)
                 
+                # Use LLM to extract refined book information
+                llm_book_info = extract_book_info_with_llm(contained_texts, vlm_caption, search_results)
+                
+                # Use LLM results as primary information if available
+                final_title = llm_book_info.get('title', '') if llm_book_info else title
+                final_author = llm_book_info.get('author', '') if llm_book_info else author
+                final_description = llm_book_info.get('description', '') if llm_book_info else ''
+                
                 # Crop the book image
                 book_image_base64 = ""
                 if original_image:
                     book_image_base64 = crop_image_to_base64(original_image, largest_obj['box'])
                     
                 book_obj = {
+                    'id': 0,  # Single fallback book
                     'bounding_box': largest_obj['box'],
                     'label': largest_obj['label'],
                     'confidence': largest_obj['score'],
                     'contained_texts': ocr_results,
                     'vlm_caption': vlm_caption,
-                    'title': title,
-                    'author': author,
+                    'title': final_title,
+                    'author': final_author,
+                    'description': final_description,
                     'search_query': search_query,
                     'search_results': search_results,
                     'book_metadata': book_metadata,
                     'book_image': book_image_base64
                 }
                 book_objects.append(book_obj)
+                
+                # Save this book result to a local file
+                book_result_file = f"/home/dev/projects/lfl/book_results/{task_id}_book_0.json"
+                with open(book_result_file, 'w') as f:
+                    json.dump(book_obj, f)
+                
+                # Add to completed books list
+                async_tasks[task_id]['completed_books'].append(book_obj)
             else:
                 # Create a dummy book object containing all text
                 # Calculate bounding box that encompasses all text
@@ -573,20 +713,38 @@ def process_book_objects_async(task_id, detected_objects, ocr_results, original_
                     if original_image:
                         book_image_base64 = crop_image_to_base64(original_image, [min_x, min_y, max_x, max_y])
                     
-                    book_obj = {
-                        'bounding_box': [min_x, min_y, max_x, max_y],
-                        'label': 'Document',
-                        'confidence': 1.0,
-                        'contained_texts': ocr_results,
-                        'vlm_caption': "",
-                        'title': "",
-                        'author': "",
-                        'search_query': search_query,
-                        'search_results': [],
-                        'book_metadata': [],
-                        'book_image': book_image_base64
-                    }
-                    book_objects.append(book_obj)
+                                    # Use LLM to extract refined book information
+                llm_book_info = extract_book_info_with_llm(ocr_results, "", [])
+                
+                # Use LLM results as primary information if available
+                final_title = llm_book_info.get('title', '') if llm_book_info else ""
+                final_author = llm_book_info.get('author', '') if llm_book_info else ""
+                final_description = llm_book_info.get('description', '') if llm_book_info else ""
+                
+                book_obj = {
+                    'id': 0,  # Single fallback book
+                    'bounding_box': [min_x, min_y, max_x, max_y],
+                    'label': 'Document',
+                    'confidence': 1.0,
+                    'contained_texts': ocr_results,
+                    'vlm_caption': "",
+                    'title': final_title,
+                    'author': final_author,
+                    'description': final_description,
+                    'search_query': search_query,
+                    'search_results': [],
+                    'book_metadata': [],
+                    'book_image': book_image_base64
+                }
+                book_objects.append(book_obj)
+                    
+                                    # Save this book result to a local file
+                book_result_file = f"/home/dev/projects/lfl/book_results/{task_id}_book_0.json"
+                with open(book_result_file, 'w') as f:
+                    json.dump(book_obj, f)
+                
+                # Add to completed books list
+                async_tasks[task_id]['completed_books'].append(book_obj)
         
         logger.info(f"Created {len(book_objects)} book objects")
         async_tasks[task_id]['status'] = 'completed'
@@ -808,12 +966,18 @@ def task_status(task_id):
     """Check the status of an async task"""
     if task_id in async_tasks:
         task = async_tasks[task_id]
-        return jsonify({
+        response = {
             'status': task['status'],
             'progress': task['progress'],
             'result': task['result'],
             'error': task['error']
-        })
+        }
+        
+        # Include completed books if available
+        if 'completed_books' in task:
+            response['completed_books'] = task['completed_books']
+            
+        return jsonify(response)
     else:
         return jsonify({'status': 'not_found'}), 404
 

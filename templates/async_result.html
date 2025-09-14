@@ -26,18 +26,7 @@
             border: 1px solid #ddd;
             border-radius: 5px;
         }
-        .entities-list {
-            text-align: left;
-            margin: 20px auto;
-            max-width: 600px;
-        }
-        .entities-list li {
-            padding: 8px;
-            margin: 5px 0;
-            background-color: white;
-            border-radius: 5px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
+        /* Removed entities list CSS */
         .back-link {
             display: inline-block;
             margin-top: 20px;
@@ -81,20 +70,7 @@
         }
         .loading-container {
             text-align: center;
-            padding: 50px;
-        }
-        .spinner {
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #4CAF50;
-            border-radius: 50%;
-            width: 50px;
-            height: 50px;
-            animation: spin 2s linear infinite;
-            margin: 0 auto 20px;
-        }
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            padding: 20px;
         }
         .progress-bar {
             width: 100%;
@@ -111,6 +87,85 @@
         .progress-text {
             margin: 10px 0;
             font-weight: bold;
+        }
+        #book-results-container {
+            margin-top: 20px;
+            text-align: left;
+        }
+        .book-item {
+            margin: 15px 0;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            overflow: hidden;
+        }
+        .book-header {
+            font-weight: bold;
+            color: #2c5aa0;
+            padding: 15px;
+            background-color: #f0f0f0;
+            cursor: pointer;
+            position: relative;
+        }
+        .book-header::after {
+            content: "▼";
+            position: absolute;
+            right: 15px;
+            transition: transform 0.3s;
+        }
+        .book-header.collapsed::after {
+            transform: rotate(-90deg);
+        }
+        .book-content {
+            padding: 15px;
+            background-color: #fafafa;
+            display: block;
+        }
+        .book-content.collapsed {
+            display: none;
+        }
+        .book-label {
+            display: inline-block;
+            background-color: #4CAF50;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 3px;
+            margin-right: 10px;
+        }
+        .book-confidence {
+            display: inline-block;
+            background-color: #2196F3;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 3px;
+        }
+        .book-image-container {
+            margin: 15px 0;
+            text-align: center;
+        }
+        .book-image {
+            max-width: 200px;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .vlm-section {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f0fffb;
+            border-radius: 5px;
+            border: 1px solid #8fdece;
+        }
+        .vlm-title {
+            font-weight: bold;
+            color: #00a070;
+            margin-bottom: 5px;
+        }
+        .vlm-caption {
+            font-style: italic;
+            color: #333;
+            padding: 5px;
+            background-color: #e0f7f2;
+            border-radius: 3px;
         }
         .legend {
             text-align: left;
@@ -170,29 +225,23 @@
             </div>
         {% endif %}
         
-        <div class="section">
-            <h2 class="section-title">Detected Entities</h2>
-            {% if entities %}
-                <ul class="entities-list">
-                    {% for entity in entities %}
-                        <li>{{ entity }}</li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="no-results">No entities detected in the image.</p>
-            {% endif %}
-        </div>
+        <!-- Removed the list of objects classified by yolox-nas -->
         
         <div class="section">
             <h2 class="section-title">Book Analysis</h2>
             <div class="loading-container">
-                <div class="spinner"></div>
                 <div class="progress-text">Analyzing books and extracting metadata...</div>
                 <div class="progress-bar">
                     <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
                 </div>
                 <div id="progress-percent">0%</div>
                 <p>Please wait while we analyze the books in your image. This may take a few minutes.</p>
+            </div>
+            
+            <!-- Container for incremental book results -->
+            <div id="book-results-container">
+                <h3>Completed Books</h3>
+                <div id="book-results"></div>
             </div>
         </div>
         
@@ -203,10 +252,93 @@
         // Poll for task status
         const taskId = "{{ task_id }}";
         const pollInterval = 2000; // 2 seconds
+        let lastBookCount = 0;
         
         function updateProgress(percent) {
             document.getElementById('progress-fill').style.width = percent + '%';
             document.getElementById('progress-percent').textContent = percent + '%';
+        }
+        
+        function displayBookResults(books) {
+            const bookResultsContainer = document.getElementById('book-results');
+            // Only add new books that haven't been displayed yet
+            for (let i = lastBookCount; i < books.length; i++) {
+                const book = books[i];
+                const bookElement = document.createElement('div');
+                bookElement.className = 'book-item';
+                bookElement.innerHTML = `
+                    <div class="book-header collapsed" data-book-index="${i}">
+                        <span class="book-label">${book.label}</span>
+                        <span class="book-confidence">Confidence: ${book.confidence.toFixed(2)}</span>
+                    </div>
+                    <div class="book-content collapsed">
+                        ${book.book_image ? `
+                            <div class="book-image-container">
+                                <strong>Extracted Book Image:</strong><br>
+                                <img src="data:image/jpeg;base64,${book.book_image}" alt="Book Image" class="book-image" style="max-width: 150px; height: auto;">
+                            </div>
+                        ` : ''}
+                        ${book.contained_texts && book.contained_texts.length > 0 ? `
+                            <div style="margin-top: 10px;">
+                                <strong>OCR Text:</strong>
+                                <div style="margin-left: 20px; margin-top: 5px; font-family: monospace; background-color: #f0f0f0; padding: 5px; border-radius: 3px;">
+                                    ${book.contained_texts.slice(0, 5).map(text => `
+                                        <div>${text.text}</div>
+                                    `).join('')}
+                                    ${book.contained_texts.length > 5 ? `<div style="font-style: italic;">... and ${book.contained_texts.length - 5} more text elements</div>` : ''}
+                                </div>
+                            </div>
+                        ` : ''}
+                        ${book.vlm_caption ? `
+                            <div class="vlm-section">
+                                <div class="vlm-title">VLM Caption:</div>
+                                <div class="vlm-caption">${book.vlm_caption}</div>
+                            </div>
+                        ` : ''}
+                        ${book.search_query && book.search_query.trim() ? `
+                            <div style="margin-top: 10px;">
+                                <strong>Search Query:</strong> ${book.search_query}
+                            </div>
+                        ` : ''}
+                        ${book.book_metadata && book.book_metadata.length > 0 ? `
+                            <div style="margin-top: 10px;">
+                                <strong>Search Results:</strong>
+                                <div style="margin-left: 20px; margin-top: 5px;">
+                                    ${book.book_metadata.slice(0, 3).map(metadata => `
+                                        <div style="margin-bottom: 10px; padding: 5px; border-left: 2px solid #4CAF50;">
+                                            ${metadata.title ? `<div><strong>${metadata.title}</strong></div>` : ''}
+                                            ${metadata.author ? `<div>Author: ${metadata.author}</div>` : ''}
+                                            ${metadata.description ? `<div style="font-size: 0.9em; color: #666;">${metadata.description.substring(0, 100)}${metadata.description.length > 100 ? '...' : ''}</div>` : ''}
+                                            ${metadata.url ? `<div><a href="${metadata.url}" target="_blank" style="color: #1890ff;">View Details</a></div>` : ''}
+                                        </div>
+                                    `).join('')}
+                                    ${book.book_metadata.length > 3 ? `<div style="font-style: italic;">... and ${book.book_metadata.length - 3} more results</div>` : ''}
+                                </div>
+                            </div>
+                        ` : ''}
+                        ${(book.title || book.author || book.description) ? `
+                            <div style="margin-top: 10px; padding: 10px; background-color: #e6f7ff; border-radius: 5px; border-left: 3px solid #1890ff;">
+                                <strong>Refined Book Information:</strong>
+                                <div style="margin-left: 20px; margin-top: 5px;">
+                                    ${book.title ? `<div><strong>Title:</strong> ${book.title}</div>` : ''}
+                                    ${book.author ? `<div><strong>Author:</strong> ${book.author}</div>` : ''}
+                                    ${book.description ? `<div><strong>Description:</strong> ${book.description}</div>` : ''}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+                bookResultsContainer.appendChild(bookElement);
+                
+                // Add click event to toggle collapse
+                const header = bookElement.querySelector('.book-header');
+                header.addEventListener('click', function() {
+                    const content = bookElement.querySelector('.book-content');
+                    header.classList.toggle('collapsed');
+                    content.classList.toggle('collapsed');
+                });
+            }
+            lastBookCount = books.length;
         }
         
         function checkTaskStatus() {
@@ -222,6 +354,10 @@
                             '<a href="/" class="back-link">Try Again</a>';
                     } else if (data.status === 'processing') {
                         updateProgress(data.progress);
+                        // Display any completed books
+                        if (data.completed_books && data.completed_books.length > 0) {
+                            displayBookResults(data.completed_books);
+                        }
                         // Continue polling
                         setTimeout(checkTaskStatus, pollInterval);
                     } else {
