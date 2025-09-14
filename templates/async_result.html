@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Photo Analysis - Processing</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            text-align: center;
+        }
+        .result-container {
+            border: 2px solid #4CAF50;
+            padding: 20px;
+            border-radius: 10px;
+            background-color: #f9f9f9;
+        }
+        .image-container {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .processed-image {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .entities-list {
+            text-align: left;
+            margin: 20px auto;
+            max-width: 600px;
+        }
+        .entities-list li {
+            padding: 8px;
+            margin: 5px 0;
+            background-color: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+        }
+        .back-link:hover {
+            background-color: #45a049;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: white;
+        }
+        .section-title {
+            color: #333;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 5px;
+        }
+        .image-section {
+            display: inline-block;
+            width: 49%;
+            margin: 0.5%;
+            vertical-align: top;
+        }
+        .image-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        @media (max-width: 768px) {
+            .image-section {
+                width: 100%;
+                display: block;
+                margin: 20px 0;
+            }
+        }
+        .loading-container {
+            text-align: center;
+            padding: 50px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4CAF50;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 2s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .progress-bar {
+            width: 100%;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .progress-fill {
+            height: 20px;
+            background-color: #4CAF50;
+            border-radius: 5px;
+            transition: width 0.3s;
+        }
+        .progress-text {
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .legend {
+            text-align: left;
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #e9e9e9;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        .legend-item {
+            margin: 5px 0;
+        }
+        .legend-color {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        .green { background-color: #00ff00; }
+        .blue { background-color: #0000ff; }
+    </style>
+</head>
+<body>
+    <h1>Photo Analysis - Processing</h1>
+    <div class="result-container">
+        {% if detection_image or ocr_image %}
+            <div class="section">
+                <h2 class="section-title">Processed Images</h2>
+                <div class="image-container">
+                    {% if detection_image %}
+                        <div class="image-section">
+                            <div class="image-title">Object Detection Results</div>
+                            <img src="data:image/jpeg;base64,{{ detection_image }}" alt="Object Detection" class="processed-image">
+                            <div class="legend">
+                                <div class="legend-item">
+                                    <div class="legend-color green"></div>
+                                    <span>Detected Objects</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                    
+                    {% if ocr_image %}
+                        <div class="image-section">
+                            <div class="image-title">OCR Results</div>
+                            <img src="data:image/jpeg;base64,{{ ocr_image }}" alt="OCR Results" class="processed-image">
+                            <div class="legend">
+                                <div class="legend-item">
+                                    <div class="legend-color blue"></div>
+                                    <span>Text Detection</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+        
+        <div class="section">
+            <h2 class="section-title">Detected Entities</h2>
+            {% if entities %}
+                <ul class="entities-list">
+                    {% for entity in entities %}
+                        <li>{{ entity }}</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="no-results">No entities detected in the image.</p>
+            {% endif %}
+        </div>
+        
+        <div class="section">
+            <h2 class="section-title">Book Analysis</h2>
+            <div class="loading-container">
+                <div class="spinner"></div>
+                <div class="progress-text">Analyzing books and extracting metadata...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                </div>
+                <div id="progress-percent">0%</div>
+                <p>Please wait while we analyze the books in your image. This may take a few minutes.</p>
+            </div>
+        </div>
+        
+        <a href="/" class="back-link">Upload Another Photo</a>
+    </div>
+
+    <script>
+        // Poll for task status
+        const taskId = "{{ task_id }}";
+        const pollInterval = 2000; // 2 seconds
+        
+        function updateProgress(percent) {
+            document.getElementById('progress-fill').style.width = percent + '%';
+            document.getElementById('progress-percent').textContent = percent + '%';
+        }
+        
+        function checkTaskStatus() {
+            fetch('/task_status/' + taskId)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'completed') {
+                        // Redirect to the final results page
+                        window.location.href = '/final_results/' + taskId;
+                    } else if (data.status === 'error') {
+                        document.querySelector('.loading-container').innerHTML = 
+                            '<div class="error">Error processing image: ' + data.error + '</div>' +
+                            '<a href="/" class="back-link">Try Again</a>';
+                    } else if (data.status === 'processing') {
+                        updateProgress(data.progress);
+                        // Continue polling
+                        setTimeout(checkTaskStatus, pollInterval);
+                    } else {
+                        // Continue polling
+                        setTimeout(checkTaskStatus, pollInterval);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error checking task status:', error);
+                    setTimeout(checkTaskStatus, pollInterval);
+                });
+        }
+        
+        // Start polling
+        setTimeout(checkTaskStatus, pollInterval);
+    </script>
+</body>
+</html>

@@ -5,7 +5,7 @@
     <style>
         body {
             font-family: Arial, sans-serif;
-            max-width: 1000px;
+            max-width: 1200px;
             margin: 20px auto;
             padding: 20px;
             text-align: center;
@@ -38,20 +38,6 @@
             border-radius: 5px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
-        .objects-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 20px 0;
-        }
-        .objects-table th, .objects-table td {
-            border: 1px solid #ddd;
-            padding: 8px;
-            text-align: left;
-        }
-        .objects-table th {
-            background-color: #4CAF50;
-            color: white;
-        }
         .back-link {
             display: inline-block;
             margin-top: 20px;
@@ -75,41 +61,256 @@
             border-bottom: 2px solid #4CAF50;
             padding-bottom: 5px;
         }
-        .ocr-results {
+        .book-results {
             text-align: left;
             margin: 15px 0;
         }
-        .ocr-item {
-            margin: 10px 0;
-            padding: 10px;
+        .book-item {
+            margin: 15px 0;
+            padding: 15px;
             background-color: #f0f0f0;
             border-radius: 5px;
+            border-left: 4px solid #4CAF50;
         }
-        .book-titles {
-            text-align: left;
-            margin: 15px 0;
-        }
-        .book-title {
+        .book-header {
             font-weight: bold;
             color: #2c5aa0;
-            margin: 5px 0;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+        .book-label {
+            display: inline-block;
+            background-color: #4CAF50;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 3px;
+            margin-right: 10px;
+        }
+        .book-confidence {
+            display: inline-block;
+            background-color: #2196F3;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 3px;
+        }
+        .text-item {
+            margin: 8px 0;
+            padding: 8px;
+            background-color: white;
+            border-radius: 3px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .text-content {
+            font-family: monospace;
+        }
+        .text-confidence {
+            font-size: 0.8em;
+            color: #666;
         }
         .no-results {
             color: #666;
             font-style: italic;
+        }
+        .legend {
+            text-align: left;
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #e9e9e9;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        .legend-item {
+            margin: 5px 0;
+        }
+        .legend-color {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        .green { background-color: #00ff00; }
+        .red { background-color: #ff0000; }
+        .blue { background-color: #0000ff; }
+        .image-section {
+            display: inline-block;
+            width: 32%;
+            margin: 0.5%;
+            vertical-align: top;
+        }
+        .image-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        @media (max-width: 768px) {
+            .image-section {
+                width: 100%;
+                display: block;
+                margin: 20px 0;
+            }
+        }
+        .search-results {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px dashed #ccc;
+        }
+        .search-result {
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #e6f7ff;
+            border-radius: 3px;
+            border-left: 3px solid #1890ff;
+        }
+        .search-title {
+            font-weight: bold;
+            color: #1890ff;
+            margin-bottom: 5px;
+        }
+        .search-snippet {
+            font-size: 0.9em;
+            color: #555;
+            margin: 5px 0;
+        }
+        .search-url {
+            font-size: 0.8em;
+            color: #888;
+            word-break: break-all;
+        }
+        .search-url a {
+            color: #1890ff;
+            text-decoration: none;
+        }
+        .search-url a:hover {
+            text-decoration: underline;
+        }
+        .metadata-section {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #fffbe6;
+            border-radius: 5px;
+            border: 1px solid #ffe58f;
+        }
+        .metadata-title {
+            font-weight: bold;
+            color: #fa8c16;
+            margin-bottom: 5px;
+        }
+        .search-query {
+            font-family: monospace;
+            background-color: #f0f0f0;
+            padding: 5px;
+            border-radius: 3px;
+            margin: 5px 0;
+            word-break: break-all;
+        }
+        .vlm-section {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f0fffb;
+            border-radius: 5px;
+            border: 1px solid #8fdece;
+        }
+        .vlm-title {
+            font-weight: bold;
+            color: #00a070;
+            margin-bottom: 5px;
+        }
+        .vlm-caption {
+            font-style: italic;
+            color: #333;
+            padding: 5px;
+            background-color: #e0f7f2;
+            border-radius: 3px;
+        }
+        .book-metadata {
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #e6f7ff;
+            border-radius: 5px;
+        }
+        .metadata-field {
+            margin: 5px 0;
+        }
+        .field-label {
+            font-weight: bold;
+            color: #1890ff;
+        }
+        .book-image-container {
+            margin: 15px 0;
+            text-align: center;
+        }
+        .book-image {
+            max-width: 200px;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .query-used {
+            font-weight: bold;
+            color: #fa8c16;
+            background-color: #fffbe6;
+            padding: 8px;
+            border-radius: 4px;
+            margin: 10px 0;
+            border: 1px solid #ffe58f;
         }
     </style>
 </head>
 <body>
     <h1>Photo Analysis Results</h1>
     <div class="result-container">
-        {% if image_data %}
+        {% if detection_image or ocr_image or book_image %}
             <div class="section">
-                <h2 class="section-title">Processed Image with Bounding Boxes</h2>
+                <h2 class="section-title">Processed Images</h2>
                 <div class="image-container">
-                    <img src="data:image/jpeg;base64,{{ image_data }}" alt="Processed Image" class="processed-image">
+                    {% if detection_image %}
+                        <div class="image-section">
+                            <div class="image-title">Object Detection Results</div>
+                            <img src="data:image/jpeg;base64,{{ detection_image }}" alt="Object Detection" class="processed-image">
+                            <div class="legend">
+                                <div class="legend-item">
+                                    <div class="legend-color green"></div>
+                                    <span>Detected Objects</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                    
+                    {% if ocr_image %}
+                        <div class="image-section">
+                            <div class="image-title">OCR Results</div>
+                            <img src="data:image/jpeg;base64,{{ ocr_image }}" alt="OCR Results" class="processed-image">
+                            <div class="legend">
+                                <div class="legend-item">
+                                    <div class="legend-color blue"></div>
+                                    <span>Text Detection</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                    
+                    {% if book_image %}
+                        <div class="image-section">
+                            <div class="image-title">Book Objects</div>
+                            <img src="data:image/jpeg;base64,{{ book_image }}" alt="Book Objects" class="processed-image">
+                            <div class="legend">
+                                <div class="legend-item">
+                                    <div class="legend-color green"></div>
+                                    <span>Detected Objects (Faded)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-color blue"></div>
+                                    <span>Text Detection (Faded)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-color red"></div>
+                                    <span>Book Objects (Prominent)</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
                 </div>
-                <p><small>Green boxes: Object detection | Blue boxes: OCR text detection</small></p>
             </div>
         {% endif %}
         
@@ -126,54 +327,133 @@
             {% endif %}
         </div>
         
-        {% if book_titles %}
-            <div class="section">
-                <h2 class="section-title">Potential Book Titles</h2>
-                <div class="book-titles">
-                    {% for title in book_titles %}
-                        <div class="book-title">{{ title }}</div>
-                    {% endfor %}
-                </div>
-            </div>
-        {% endif %}
-        
-        {% if ocr_results %}
-            <div class="section">
-                <h2 class="section-title">OCR Results</h2>
-                <div class="ocr-results">
-                    {% for result in ocr_results %}
-                        <div class="ocr-item">
-                            <strong>Text:</strong> {{ result.text }}<br>
-                            <strong>Confidence:</strong> {{ "%.2f"|format(result.confidence) }}
+        <div class="section">
+            <h2 class="section-title">Book Objects</h2>
+            {% if book_objects %}
+                <div class="book-results">
+                    {% for book in book_objects %}
+                        <div class="book-item">
+                            <div class="book-header">
+                                <span class="book-label">{{ book.label }}</span>
+                                <span class="book-confidence">Confidence: {{ "%.2f"|format(book.confidence) }}</span>
+                            </div>
+                            <div>
+                                <strong>Bounding Box:</strong> 
+                                [{{ "%.1f"|format(book.bounding_box[0]) }}, {{ "%.1f"|format(book.bounding_box[1]) }}, 
+                                {{ "%.1f"|format(book.bounding_box[2]) }}, {{ "%.1f"|format(book.bounding_box[3]) }}]
+                            </div>
+                            
+                            {% if book.book_image %}
+                                <div class="book-image-container">
+                                    <strong>Extracted Book Image:</strong><br>
+                                    <img src="data:image/jpeg;base64,{{ book.book_image }}" alt="Book Image" class="book-image">
+                                </div>
+                            {% endif %}
+                            
+                            {% if book.vlm_caption %}
+                                <div class="vlm-section">
+                                    <div class="vlm-title">VLM Caption:</div>
+                                    <div class="vlm-caption">{{ book.vlm_caption }}</div>
+                                </div>
+                            {% endif %}
+                            
+                            {% if book.title or book.author %}
+                                <div class="metadata-section">
+                                    <div class="metadata-title">Extracted Book Information:</div>
+                                    {% if book.title %}
+                                        <div class="metadata-field">
+                                            <span class="field-label">Title:</span> {{ book.title }}
+                                        </div>
+                                    {% endif %}
+                                    {% if book.author %}
+                                        <div class="metadata-field">
+                                            <span class="field-label">Author:</span> {{ book.author }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                            
+                            {% if book.contained_texts %}
+                                <div style="margin-top: 10px;">
+                                    <strong>Contained Text:</strong>
+                                    {% for text in book.contained_texts %}
+                                        <div class="text-item">
+                                            <div class="text-content">{{ text.text }}</div>
+                                            <div class="text-confidence">Confidence: {{ "%.2f"|format(text.confidence) }}</div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div style="margin-top: 10px; color: #666;">
+                                    No text found within this object.
+                                </div>
+                            {% endif %}
+                            
+                            {% if book.book_metadata %}
+                                <div class="search-results">
+                                    <div class="metadata-title">Book Metadata from Search:</div>
+                                    {% for metadata in book.book_metadata %}
+                                        {% if metadata.query_used %}
+                                            <div class="query-used">
+                                                <strong>DuckDuckGo Query Used:</strong> {{ metadata.query_used }}
+                                            </div>
+                                        {% endif %}
+                                        <div class="book-metadata">
+                                            {% if metadata.title %}
+                                                <div class="metadata-field">
+                                                    <span class="field-label">Title:</span> {{ metadata.title }}
+                                                </div>
+                                            {% endif %}
+                                            {% if metadata.author %}
+                                                <div class="metadata-field">
+                                                    <span class="field-label">Author:</span> {{ metadata.author }}
+                                                </div>
+                                            {% endif %}
+                                            {% if metadata.publisher %}
+                                                <div class="metadata-field">
+                                                    <span class="field-label">Publisher:</span> {{ metadata.publisher }}
+                                                </div>
+                                            {% endif %}
+                                            {% if metadata.year %}
+                                                <div class="metadata-field">
+                                                    <span class="field-label">Year:</span> {{ metadata.year }}
+                                                </div>
+                                            {% endif %}
+                                            {% if metadata.isbn %}
+                                                <div class="metadata-field">
+                                                    <span class="field-label">ISBN:</span> {{ metadata.isbn }}
+                                                </div>
+                                            {% endif %}
+                                            {% if metadata.description %}
+                                                <div class="metadata-field">
+                                                    <span class="field-label">Description:</span> {{ metadata.description }}
+                                                </div>
+                                            {% endif %}
+                                            {% if metadata.url %}
+                                                <div class="search-url">
+                                                    <a href="{{ metadata.url }}" target="_blank">{{ metadata.url }}</a>
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% elif book.search_query %}
+                                <div class="metadata-section">
+                                    <div class="metadata-title">Search Query Used:</div>
+                                    <div class="search-query">{{ book.search_query }}</div>
+                                </div>
+                                <div class="metadata-section">
+                                    <div class="metadata-title">No search results found</div>
+                                    <div>Try adjusting the text or checking the OCR results for accuracy.</div>
+                                </div>
+                            {% endif %}
                         </div>
                     {% endfor %}
                 </div>
-            </div>
-        {% endif %}
-        
-        {% if objects %}
-            <div class="section">
-                <h2 class="section-title">Detailed Object Information</h2>
-                <table class="objects-table">
-                    <thead>
-                        <tr>
-                            <th>Object</th>
-                            <th>Confidence</th>
-                            <th>Bounding Box Coordinates</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for obj in objects %}
-                            <tr>
-                                <td>{{ obj.label }}</td>
-                                <td>{{ "%.2f"|format(obj.score) }}</td>
-                                <td>[{{ "%.1f"|format(obj.box[0]) }}, {{ "%.1f"|format(obj.box[1]) }}, {{ "%.1f"|format(obj.box[2]) }}, {{ "%.1f"|format(obj.box[3]) }}]</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        {% endif %}
+            {% else %}
+                <p class="no-results">No book objects identified in the image.</p>
+            {% endif %}
+        </div>
         
         <a href="/" class="back-link">Upload Another Photo</a>
     </div>
